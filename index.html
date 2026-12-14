@@ -298,8 +298,8 @@ function legCells(l, n){
   return '<td class="s' + n + '" title="Volume ' + l.vol.toLocaleString("en-IN") +
       " · OI " + l.oi.toLocaleString("en-IN") + '">' +
       '<span class="strike ' + liqClass(l) + '">' + strikeFmt(l.strike) + "</span> (" + dist + ")" +
-      "<br><small>prem " + num(l.prem, 2) + "</small></td>" +
-    '<td class="s' + n + ' pnl">' + inr(l.pnl) + "<br><small>(" + l.pnl_pct + "%)</small></td>";
+      "<br><small>" + (l.stale ? '<span class="ill">no trade / stale prem</span>' : "prem " + num(l.prem, 2)) + "</small></td>" +
+    '<td class="s' + n + ' pnl">' + (l.stale || l.pnl === null ? "—" : inr(l.pnl) + "<br><small>(" + l.pnl_pct + "%)</small>") + "</td>";
 }
 
 function totalCell(s, n, cap){
