@@ -334,8 +334,8 @@ function renderTable(rows, cap){
   h += "</tr><tr><th class=\"stock\"></th><th></th><th></th><th></th>";
   ns.forEach(function(n){
     var arrow = sortSigma === n ? (sortDir === -1 ? " ↓" : " ↑") : " ↕";
-    h += '<th class="s' + n + '">CE Strike</th><th class="s' + n + '">Est. P&amp;L / lot (%)</th>' +
-         '<th class="s' + n + '">PE Strike</th><th class="s' + n + '">Est. P&amp;L / lot (%)</th>' +
+    h += '<th class="s' + n + '">PE Strike</th><th class="s' + n + '">Est. P&amp;L / lot (%)</th>' +
+         '<th class="s' + n + '">CE Strike</th><th class="s' + n + '">Est. P&amp;L / lot (%)</th>' +
          '<th class="s' + n + ' sortable" data-sort="' + n + '" title="Click to sort by ' + n +
          'σ total P&amp;L %">Total Est. P&amp;L (%)<span class="arrow">' + arrow + "</span></th>";
   });
@@ -349,7 +349,7 @@ function renderTable(rows, cap){
       "<td>" + expiryFmt(r.expiry) + "<br><small>" + r.dte + "d to expiry</small></td>";
     ns.forEach(function(n){
       var s = r.sigmas[n];
-      h += legCells(s.CE, n) + legCells(s.PE, n) + totalCell(s, n, cap);
+      h += legCells(s.PE, n) + legCells(s.CE, n) + totalCell(s, n, cap);
     });
     h += "</tr>";
   });
@@ -390,7 +390,7 @@ function renderCards(rows, cap){
     ns.forEach(function(n){
       var s = r.sigmas[n], t = totals(s, cap);
       var perLotPct = (s.total_pct === null || s.total_pct === undefined) ? "—" : s.total_pct + "%";
-      h += '<div class="legs">' + legCard(s.CE, "CE", n) + legCard(s.PE, "PE", n) + "</div>" +
+      h += '<div class="legs">' + legCard(s.PE, "PE", n) + legCard(s.CE, "CE", n) + "</div>" +
         '<div class="tot"><div><b>' + inr(t.tp) + "</b> " + pctPill(t.roc) + "</div>" +
         '<div class="sub">' + n + "σ · " + t.lots + " lots · margin " + inr(t.deployed) +
         "<br>1 lot: " + inr(s.total_pnl) + " (" + perLotPct + ") · margin " + inr(s.total_margin) + "</div></div>";
