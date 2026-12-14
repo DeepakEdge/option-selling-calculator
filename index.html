@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>Option Selling P&amp;L Calculator</title>
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#fff; --ink:#14202e; --muted:#5b6b7c; --line:#e2e8f0;
+    --navy:#0e2233; --navy2:#16334c; --accent:#0b6e4f;
+    --s1:#eaf2fb; --s1h:#d7e7f8; --s2:#fdf6e0; --s2h:#f7ead0; --s3:#fdeef4; --s3h:#f9dce9;
+    --liq:#15803d; --mid:#b45309; --ill:#b91c1c;
+    --hi-bg:#dcfce7; --hi:#166534; --md-bg:#fef9c3; --md:#854d0e; --lo-bg:#fee2e2; --lo:#991b1b;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    font-variant-numeric:tabular-nums;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+  button,input,select{min-height:38px;font:inherit}
+  button{cursor:pointer}
+
+  /* Live banner */
+  .banner{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:18px 20px 16px;
+    display:flex;flex-wrap:wrap;gap:14px 28px;align-items:flex-start;justify-content:space-between}
+  .banner-main{flex:1 1 520px;min-width:0}
+  .banner .asof{font-size:21px;font-weight:700;letter-spacing:.01em}
+  .banner .asof .tag{display:inline-block;vertical-align:2px;margin-left:10px;padding:2px 9px;border-radius:999px;
+    background:#f59e0b;color:#1c1206;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+  .banner .meta{margin-top:7px;color:#b9cbdd;font-size:13px;line-height:1.55;max-width:1100px}
+  .banner .meta b{color:#fff;font-weight:600}
+
+  /* Refresh */
+  .refresh-box{flex:0 1 auto;display:flex;flex-direction:column;align-items:flex-end;gap:7px;text-align:right}
+  .last-updated{font-size:13px;color:#b9cbdd;line-height:1.45}
+  .last-updated b{color:#fff;font-weight:700;white-space:nowrap}
+  #refresh-btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;
+    min-height:48px;padding:12px 26px;border:0;border-radius:11px;background:#f59e0b;color:#1c1206;
+    font-size:16px;font-weight:800;letter-spacing:.01em;box-shadow:0 3px 12px rgba(0,0,0,.28)}
+  #refresh-btn:hover{background:#fbbf24}
+  #refresh-btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+  #refresh-btn:disabled{opacity:.75;cursor:wait}
+  #refresh-btn .refresh-icon{font-size:20px;line-height:1;font-weight:800}
+  .refresh-hint{font-size:12px;color:#93a9bf;line-height:1.4}
+  @media (prefers-reduced-motion:no-preference){
+    #refresh-btn.refreshing .refresh-icon{animation:refresh-spin .8s linear infinite}
+    @keyframes refresh-spin{to{transform:rotate(360deg)}}
+  }
+
+  /* Controls */
+  .bar{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line);
+    padding:12px 20px;display:flex;flex-wrap:wrap;gap:12px 22px;align-items:flex-end;
+    box-shadow:0 1px 6px rgba(15,35,55,.06)}
+  .ctl label{display:block;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+  .ctl input,.ctl select{border:1px solid #cbd5e1;border-radius:9px;padding:8px 11px;font-size:15px;background:#fff;color:var(--ink)}
+  .ctl input:focus,.ctl select:focus{outline:2px solid #7fb3d9;outline-offset:1px;border-color:#7fb3d9}
+  #q{width:190px;text-transform:uppercase}
+  #cap{width:150px;font-weight:700}
+  .capfmt{font-size:13px;color:var(--muted);margin-left:8px;white-space:nowrap}
+  .chips{display:inline-flex;gap:6px;margin-left:10px;vertical-align:middle}
+  .chips button{border:1px solid #cbd5e1;background:#f8fafc;border-radius:999px;padding:6px 13px;font-size:13px;font-weight:600;color:#33475c}
+  .chips button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+  .seg{display:inline-flex;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden}
+  .seg button{border:0;background:#fff;padding:8px 15px;font-size:14px;font-weight:600;color:#41556b;border-right:1px solid var(--line)}
+  .seg button:last-child{border-right:0}
+  .seg button.on{background:var(--navy);color:#fff}
+  .legend{font-size:12.5px;color:var(--muted);padding-bottom:9px}
+  .legend .dot{font-size:14px}
+  .count{font-size:13px;color:var(--muted);padding-bottom:10px;margin-left:auto;white-space:nowrap}
+  .count b{color:var(--ink)}
+
+  /* Table */
+  .wrap{margin:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;
+    box-shadow:0 1px 4px rgba(15,35,55,.05);overflow:auto;max-height:calc(100vh - 215px)}
+  table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;white-space:nowrap}
+  th,td{border-bottom:1px solid #edf1f5;padding:8px 10px;text-align:right;vertical-align:top}
+  thead th{background:#f8fafc;position:sticky;top:0;z-index:4;font-size:11.5px;text-transform:uppercase;
+    letter-spacing:.04em;color:#4b6076;font-weight:700}
+  thead tr:nth-child(2) th{top:33px}
+  thead th.s1{background:var(--s1h)} thead th.s2{background:var(--s2h)} thead th.s3{background:var(--s3h)}
+  td.s1{background:var(--s1)} td.s2{background:var(--s2)} td.s3{background:var(--s3)}
+  th.sortable{cursor:pointer;color:#0b5cad}
+  th.sortable:hover{text-decoration:underline}
+  th.sortable .arrow{font-size:12px}
+  td.stock,th.stock{text-align:left;position:sticky;left:0;z-index:3;background:#fff;
+    box-shadow:1px 0 0 var(--line)}
+  thead th.stock{z-index:5;background:#f8fafc}
+  td.stock{font-weight:800;font-size:13.5px}
+  tbody tr:hover td{filter:brightness(.985)}
+  small{color:var(--muted);font-weight:400;font-size:11.5px}
+  .strike{font-weight:700;font-size:13.5px}
+  .liq{color:var(--liq)} .mid{color:var(--mid)} .ill{color:var(--ill)}
+  .none{color:var(--ill);font-weight:700;font-size:12.5px}
+  .pnl{font-weight:600}
+  .total b{font-size:14.5px}
+  .pct{display:inline-block;padding:1px 8px;border-radius:999px;font-weight:800;font-size:12px;margin:2px 0}
+  .pct.hi{background:var(--hi-bg);color:var(--hi)} .pct.md{background:var(--md-bg);color:var(--md)} .pct.lo{background:var(--lo-bg);color:var(--lo)}
+  .empty{padding:44px 20px;text-align:center;color:var(--muted);font-size:15px}
+
+  /* Mobile cards */
+  .cards{display:none}
+  /* Password gate */
+  body.locked > *:not(#gate){display:none !important}
+  #gate{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;
+    padding:20px;background:linear-gradient(150deg,var(--navy),var(--navy2) 70%,#1d4a6b)}
+  body.locked #gate{display:flex}
+  .gate-card{background:#fff;border-radius:16px;padding:30px 28px 26px;width:100%;max-width:360px;
+    box-shadow:0 18px 50px rgba(4,18,30,.45)}
+  .gate-card h1{margin:0 0 6px;font-size:19px;color:var(--navy)}
+  .gate-card p{margin:0 0 18px;font-size:13.5px;color:var(--muted);line-height:1.5}
+  .gate-card label{display:block;font-size:11.5px;font-weight:700;letter-spacing:.05em;
+    text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+  .gate-card input{width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:11px 12px;
+    font-size:16px;color:var(--ink);background:#fff}
+  .gate-card input:focus{outline:2px solid #7fb3d9;outline-offset:1px;border-color:#7fb3d9}
+  .gate-card button{width:100%;margin-top:14px;border:0;border-radius:10px;padding:12px;
+    background:var(--navy);color:#fff;font-size:15px;font-weight:700}
+  .gate-card button:hover{background:var(--navy2)}
+  .gate-card button:disabled{opacity:.6;cursor:default}
+  .gate-err{display:none;margin-top:12px;padding:9px 12px;border-radius:9px;
+    background:var(--lo-bg);color:var(--lo);font-size:13.5px;font-weight:600}
+  .gate-err.show{display:block}
+  @media (prefers-reduced-motion:no-preference){
+    .gate-card.shake{animation:gate-shake .35s ease}
+    @keyframes gate-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}
+      55%{transform:translateX(6px)}80%{transform:translateX(-3px)}}
+  }
+
+  .foot{margin:0 16px 26px;color:var(--muted);font-size:12.5px;line-height:1.65;max-width:1150px}
+  .foot b{color:#3d5066}
+
+  @media (max-width:760px){
+    .banner{padding:15px 16px 13px}
+    .banner .asof{font-size:18px}
+    .refresh-box{width:100%;align-items:stretch;text-align:left}
+    #refresh-btn{width:100%}
+    .refresh-hint{text-align:center}
+    .bar{padding:11px 14px;gap:11px 14px}
+    #q{width:150px} #cap{width:132px}
+    .chips{margin-left:0;margin-top:7px;display:flex}
+    .legend{display:none}
+    .count{margin-left:0;padding-bottom:2px}
+    .wrap{display:none}
+    .cards{display:block;margin:12px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-bottom:11px;
+      box-shadow:0 1px 3px rgba(15,35,55,.05)}
+    .card .head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+    .card .sym{font-weight:800;font-size:16px}
+    .card .spot{font-weight:700;font-size:15px;text-align:right}
+    .card .sub{color:var(--muted);font-size:12px;margin-top:2px}
+    .legs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;margin-top:11px}
+    .leg{border-radius:10px;padding:9px 10px;font-size:12.5px;min-width:0;overflow-wrap:break-word}
+    .leg.s1{background:var(--s1)} .leg.s2{background:var(--s2)} .leg.s3{background:var(--s3)}
+    .leg .side{font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--muted)}
+    .leg .strike{font-size:16px}
+    .leg .row{display:flex;justify-content:space-between;gap:6px;margin-top:3px;flex-wrap:wrap}
+    .card .tot{margin-top:10px;border-top:1px dashed var(--line);padding-top:9px;
+      display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+    .card .tot b{font-size:17px}
+    .foot{margin:0 14px 24px}
+  }
+</style>
+</head>
+<body class="locked">
+
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-title">
+  <form class="gate-card" id="gate-form" autocomplete="off">
+    <h1 id="gate-title">Option Selling P&amp;L Calculator</h1>
+    <p>This page is password protected. Enter the password to view the calculator.</p>
+    <label for="gate-pw">Password</label>
+    <input id="gate-pw" type="password" autocomplete="current-password" required>
+    <button type="submit" id="gate-btn">Unlock</button>
+    <div class="gate-err" id="gate-err" role="alert"></div>
+  </form>
+</div>
+
+<div class="banner">
+  <div class="banner-main">
+    <div class="asof" id="asof">Loading latest data…<span class="tag" style="background:#22c55e;color:#052e12">Live</span></div>
+    <div class="meta">
+      <b>196 liquid F&amp;O stocks</b> · Nearest expiry <b>29 Dec 2026</b> (15 days to expiry) ·
+      Spot &amp; premiums = <b>Angel One SmartAPI live quotes</b>, <span id="meta-asof">—</span> ·
+      Margins = Zerodha SPAN calculator, fetched <span id="meta-margin">—</span> ·
+      Strikes at 1σ / 2σ / 3σ from spot using ATM IV. Premiums move intraday — re-check before placing any order.
+    </div>
+  </div>
+  <div class="refresh-box">
+    <div class="last-updated">Last updated: <b id="lastupd">—</b></div>
+    <button type="button" id="refresh-btn" aria-describedby="refresh-hint">
+      <span class="refresh-icon" aria-hidden="true">↻</span>
+      <span id="refresh-label">Refresh</span>
+    </button>
+    <div class="refresh-hint" id="refresh-hint" role="status" aria-live="polite">Loads the latest published data</div>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="ctl">
+    <label for="q">Filter stock</label>
+    <input id="q" type="search" placeholder="e.g. INDIGO" autocomplete="off">
+  </div>
+  <div class="ctl">
+    <label for="cap">Capital to deploy (₹)</label>
+    <input id="cap" type="number" value="1000000" min="0" step="50000" inputmode="numeric">
+    <span class="capfmt" id="capfmt"></span>
+    <span class="chips" id="chips">
+      <button type="button" data-cap="500000">₹5L</button>
+      <button type="button" data-cap="1000000">₹10L</button>
+      <button type="button" data-cap="2500000">₹25L</button>
+      <button type="button" data-cap="5000000">₹50L</button>
+    </span>
+  </div>
+  <div class="ctl">
+    <label>Sigma view</label>
+    <span class="seg" id="seg">
+      <button type="button" data-view="all">All</button>
+      <button type="button" data-view="1">1σ</button>
+      <button type="button" data-view="2">2σ</button>
+      <button type="button" data-view="3">3σ</button>
+    </span>
+  </div>
+  <div class="ctl">
+    <label for="sortsel">Sort by total P&amp;L %</label>
+    <select id="sortsel">
+      <option value="">Default order</option>
+      <option value="1">1σ total %</option>
+      <option value="2">2σ total %</option>
+      <option value="3">3σ total %</option>
+    </select>
+  </div>
+  <div class="legend">Strike liquidity (volume / OI):
+    <span class="dot liq">●</span> liquid&nbsp;
+    <span class="dot mid">●</span> thin&nbsp;
+    <span class="dot ill">●</span> illiquid / no trade
+  </div>
+  <div class="count" id="count"></div>
+</div>
+
+<div class="wrap" id="wrap"><table id="t"></table></div>
+<div class="cards" id="cards"></div>
+
+<p class="foot">
+  <b>How to read:</b> each sigma block is a short strangle — sell the CE strike above spot and the PE strike below it.
+  Per-leg Est. P&amp;L is for <b>1 lot</b> (lot size × premium), with the % of that leg's own margin in brackets.
+  The Total column sizes lots so the combined CE+PE margin fits your capital
+  (lots = capital ÷ combined margin, rounded down) and shows total premium collected and its % return on capital,
+  assuming both legs expire worthless — before brokerage, taxes and slippage.
+  Where only one leg has a listed strike, the total is that single leg.
+  Selling options carries theoretically unlimited risk on the CE leg; far-OTM premiums can vanish on a gap move.
+</p>
+
+<script>
+var DATA = [];
+var PAYLOAD = null;
+
+var view = (window.innerWidth <= 760) ? "2" : "all";
+var sortSigma = null, sortDir = -1; // -1 = highest first
+
+function inr(n){ return "₹" + Math.round(n).toLocaleString("en-IN"); }
+function num(n, dec){
+  return Number(n).toLocaleString("en-IN", {minimumFractionDigits: dec, maximumFractionDigits: dec});
+}
+function strikeFmt(n){ return Number.isInteger(n) ? n.toLocaleString("en-IN") : num(n, 1); }
+function liqClass(l){
+  if (!l || l.none) return "ill";
+  if (l.vol >= 100 || l.oi >= 5000) return "liq";
+  if (l.vol > 0 || l.oi >= 500) return "mid";
+  return "ill";
+}
+function expiryFmt(iso){
+  var m = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var p = iso.split("-");
+  return parseInt(p[2], 10) + " " + m[parseInt(p[1], 10) - 1] + " " + p[0];
+}
+function capital(){ return Math.max(0, +document.getElementById("cap").value || 0); }
+
+function totals(s, cap){
+  var lots = s.total_margin > 0 ? Math.floor(cap / s.total_margin) : 0;
+  var tp = lots * s.total_pnl;
+  var roc = cap > 0 ? tp / cap * 100 : null;
+  return {lots: lots, deployed: lots * s.total_margin, tp: tp, roc: roc};
+}
+function pctPill(roc){
+  if (roc === null) return '<span class="pct lo">—</span>';
+  var cls = roc >= 2 ? "hi" : roc >= 1 ? "md" : "lo";
+  return '<span class="pct ' + cls + '">' + roc.toFixed(2) + '% on capital</span>';
+}
+
+function legCells(l, n){
+  if (!l || l.none){
+    var target = (l && l.target) ? "<br><small>target " + strikeFmt(l.target) + "</small>" : "";
+    return '<td colspan="2" class="s' + n + '"><span class="none">no strike listed</span>' + target + "</td>";
+  }
+  var dist = (l.dist > 0 ? "+" : "") + l.dist + "%";
+  return '<td class="s' + n + '" title="Volume ' + l.vol.toLocaleString("en-IN") +
+      " · OI " + l.oi.toLocaleString("en-IN") + '">' +
+      '<span class="strike ' + liqClass(l) + '">' + strikeFmt(l.strike) + "</span> (" + dist + ")" +
+      "<br><small>prem " + num(l.prem, 2) + "</small></td>" +
+    '<td class="s' + n + ' pnl">' + inr(l.pnl) + "<br><small>(" + l.pnl_pct + "%)</small></td>";
+}
+
+function totalCell(s, n, cap){
+  var t = totals(s, cap);
+  var perLotPct = (s.total_pct === null || s.total_pct === undefined) ? "—" : s.total_pct + "%";
+  return '<td class="s' + n + ' total"><b>' + inr(t.tp) + "</b><br>" + pctPill(t.roc) +
+    "<br><small>" + t.lots + " lots · margin " + inr(t.deployed) + " of " + inr(cap) +
+    "<br>1 lot: " + inr(s.total_pnl) + " (" + perLotPct + ") · margin " + inr(s.total_margin) +
+    "</small></td>";
+}
+
+function sigmasShown(){ return view === "all" ? [1, 2, 3] : [+view]; }
+
+function currentRows(){
+  var q = document.getElementById("q").value.trim().toUpperCase();
+  var rows = DATA.filter(function(r){ return r.sym.indexOf(q) !== -1; });
+  if (sortSigma){
+    rows = rows.slice().sort(function(a, b){
+      var av = a.sigmas[sortSigma].total_pct, bv = b.sigmas[sortSigma].total_pct;
+      av = (av === null || av === undefined) ? -Infinity : av;
+      bv = (bv === null || bv === undefined) ? -Infinity : bv;
+      return sortDir === -1 ? bv - av : av - bv; // sortDir -1 => highest first
+    });
+  }
+  return rows;
+}
+
+function renderTable(rows, cap){
+  var ns = sigmasShown();
+  var h = '<thead><tr><th class="stock">F&amp;O Stock</th><th>Spot</th><th>ATM IV</th><th>Expiry</th>';
+  ns.forEach(function(n){ h += '<th colspan="5" class="s' + n + '">' + n + " Sigma</th>"; });
+  h += "</tr><tr><th class=\"stock\"></th><th></th><th></th><th></th>";
+  ns.forEach(function(n){
+    var arrow = sortSigma === n ? (sortDir === -1 ? " ↓" : " ↑") : " ↕";
+    h += '<th class="s' + n + '">CE Strike</th><th class="s' + n + '">Est. P&amp;L / lot (%)</th>' +
+         '<th class="s' + n + '">PE Strike</th><th class="s' + n + '">Est. P&amp;L / lot (%)</th>' +
+         '<th class="s' + n + ' sortable" data-sort="' + n + '" title="Click to sort by ' + n +
+         'σ total P&amp;L %">Total Est. P&amp;L (%)<span class="arrow">' + arrow + "</span></th>";
+  });
+  h += "</tr></thead><tbody>";
+  if (!rows.length){
+    h += '<tr><td colspan="' + (4 + ns.length * 5) + '"><div class="empty">No stock matches that filter.</div></td></tr>';
+  }
+  rows.forEach(function(r){
+    h += '<tr><td class="stock">' + r.sym + "<br><small>lot " + r.lot.toLocaleString("en-IN") + "</small></td>" +
+      "<td>" + num(r.spot, 2) + "</td><td>" + r.atm_iv + "%</td>" +
+      "<td>" + expiryFmt(r.expiry) + "<br><small>" + r.dte + "d to expiry</small></td>";
+    ns.forEach(function(n){
+      var s = r.sigmas[n];
+      h += legCells(s.CE, n) + legCells(s.PE, n) + totalCell(s, n, cap);
+    });
+    h += "</tr>";
+  });
+  document.getElementById("t").innerHTML = h + "</tbody>";
+  var ths = document.querySelectorAll("[data-sort]");
+  for (var i = 0; i < ths.length; i++){
+    ths[i].onclick = function(){ setSort(+this.getAttribute("data-sort"), true); };
+  }
+}
+
+function legCard(l, side, n){
+  if (!l || l.none){
+    var target = (l && l.target) ? '<div class="sub">target ' + strikeFmt(l.target) + "</div>" : "";
+    return '<div class="leg s' + n + '"><div class="side">' + side + '</div>' +
+      '<span class="none">no strike listed</span>' + target + "</div>";
+  }
+  var dist = (l.dist > 0 ? "+" : "") + l.dist + "%";
+  return '<div class="leg s' + n + '"><div class="side">' + side + " · " + n + 'σ</div>' +
+    '<span class="strike ' + liqClass(l) + '">' + strikeFmt(l.strike) + "</span> (" + dist + ")" +
+    '<div class="row"><span>Premium</span><span>' + num(l.prem, 2) + "</span></div>" +
+    '<div class="row"><span>P&amp;L / lot</span><span class="pnl">' + inr(l.pnl) +
+    " (" + l.pnl_pct + "%)</span></div>" +
+    '<div class="sub">Vol ' + l.vol.toLocaleString("en-IN") + " · OI " + l.oi.toLocaleString("en-IN") + "</div></div>";
+}
+
+function renderCards(rows, cap){
+  var ns = sigmasShown();
+  if (!rows.length){
+    document.getElementById("cards").innerHTML = '<div class="empty">No stock matches that filter.</div>';
+    return;
+  }
+  var h = "";
+  rows.forEach(function(r){
+    h += '<div class="card"><div class="head"><div><span class="sym">' + r.sym + '</span>' +
+      '<div class="sub">Lot ' + r.lot.toLocaleString("en-IN") + " · ATM IV " + r.atm_iv +
+      "% · Exp " + expiryFmt(r.expiry) + " (" + r.dte + 'd)</div></div>' +
+      '<div class="spot">' + num(r.spot, 2) + '<div class="sub">spot</div></div></div>';
+    ns.forEach(function(n){
+      var s = r.sigmas[n], t = totals(s, cap);
+      var perLotPct = (s.total_pct === null || s.total_pct === undefined) ? "—" : s.total_pct + "%";
+      h += '<div class="legs">' + legCard(s.CE, "CE", n) + legCard(s.PE, "PE", n) + "</div>" +
+        '<div class="tot"><div><b>' + inr(t.tp) + "</b> " + pctPill(t.roc) + "</div>" +
+        '<div class="sub">' + n + "σ · " + t.lots + " lots · margin " + inr(t.deployed) +
+        "<br>1 lot: " + inr(s.total_pnl) + " (" + perLotPct + ") · margin " + inr(s.total_margin) + "</div></div>";
+    });
+    h += "</div>";
+  });
+  document.getElementById("cards").innerHTML = h;
+}
+
+function render(){
+  var cap = capital();
+  document.getElementById("capfmt").textContent = "= " + inr(cap);
+  var chips = document.querySelectorAll("#chips button");
+  for (var i = 0; i < chips.length; i++){
+    chips[i].classList.toggle("on", +chips[i].getAttribute("data-cap") === cap);
+  }
+  var segBtns = document.querySelectorAll("#seg button");
+  for (var j = 0; j < segBtns.length; j++){
+    segBtns[j].classList.toggle("on", segBtns[j].getAttribute("data-view") === view);
+  }
+  var rows = currentRows();
+  document.getElementById("count").innerHTML =
+    "Showing <b>" + rows.length + "</b> of " + DATA.length + " stocks";
+  renderTable(rows, cap);
+  renderCards(rows, cap);
+}
+
+function setSort(n, toggle){
+  if (toggle && sortSigma === n) sortDir = -sortDir;
+  else { sortSigma = n; sortDir = -1; }
+  document.getElementById("sortsel").value = String(n);
+  render();
+}
+
+document.getElementById("q").addEventListener("input", render);
+document.getElementById("cap").addEventListener("input", render);
+document.getElementById("sortsel").addEventListener("change", function(){
+  if (!this.value){ sortSigma = null; render(); }
+  else setSort(+this.value, false);
+});
+var chipBtns = document.querySelectorAll("#chips button");
+for (var i = 0; i < chipBtns.length; i++){
+  chipBtns[i].addEventListener("click", function(){
+    document.getElementById("cap").value = this.getAttribute("data-cap");
+    render();
+  });
+}
+var segBtns = document.querySelectorAll("#seg button");
+for (var j = 0; j < segBtns.length; j++){
+  segBtns[j].addEventListener("click", function(){
+    view = this.getAttribute("data-view");
+    render();
+  });
+}
+
+function loadData(){
+  fetch('data.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(p=>{
+    PAYLOAD=p; DATA=p.rows||[];
+    var a=document.getElementById('asof'); if(a) a.innerHTML=p.asofLabel+'<span class="tag" style="background:#22c55e;color:#052e12">Live</span>';
+    var ma=document.getElementById('meta-asof'); if(ma) ma.textContent=p.asofLabel; var mm=document.getElementById('meta-margin'); if(mm) mm.textContent=p.marginLabel; var l=document.getElementById('lastupd'); if(l) l.textContent=p.marginLabel||p.asofLabel;
+    render();
+  }).catch(e=>{var a=document.getElementById('asof'); if(a) a.textContent='Could not load data — tap Refresh';});
+}
+loadData();
+</script>
+<script>
+(function(){
+  var HASH = "0edb2c679d14372f7e17ca45b3950068ef4bee21c8cf4e9d7b6fb8127f170737";
+  var KEY = "osc-unlocked";
+  var form = document.getElementById("gate-form");
+  var pw = document.getElementById("gate-pw");
+  var btn = document.getElementById("gate-btn");
+  var err = document.getElementById("gate-err");
+
+  function unlock(){
+    document.body.classList.remove("locked");
+    var gate = document.getElementById("gate");
+    if (gate && gate.parentNode) gate.parentNode.removeChild(gate);
+  }
+  function fail(msg){
+    err.textContent = msg;
+    err.classList.add("show");
+    form.classList.remove("shake");
+    void form.offsetWidth;
+    form.classList.add("shake");
+    pw.value = "";
+    pw.focus();
+  }
+
+  try {
+    if (window.sessionStorage && sessionStorage.getItem(KEY) === "1"){ unlock(); return; }
+  } catch(e){ /* storage unavailable: ask every time */ }
+
+  pw.focus();
+  form.addEventListener("submit", function(ev){
+    ev.preventDefault();
+    err.classList.remove("show");
+    if (!window.crypto || !crypto.subtle || !window.TextEncoder){
+      fail("This browser can't verify the password here. Open the page over HTTPS in a current browser.");
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = "Checking…";
+    crypto.subtle.digest("SHA-256", new TextEncoder().encode(pw.value)).then(function(buf){
+      var bytes = new Uint8Array(buf), hex = "";
+      for (var i = 0; i < bytes.length; i++){
+        hex += ("0" + bytes[i].toString(16)).slice(-2);
+      }
+      btn.disabled = false;
+      btn.textContent = "Unlock";
+      if (hex === HASH){
+        try { sessionStorage.setItem(KEY, "1"); } catch(e){}
+        unlock();
+      } else {
+        fail("Incorrect password. Try again.");
+      }
+    }, function(){
+      btn.disabled = false;
+      btn.textContent = "Unlock";
+      fail("Couldn't verify the password. Please try again.");
+    });
+  });
+})();
+</script>
+<script>
+(function(){
+  var STATE_KEY = "osc-refresh-state";
+  var btn = document.getElementById("refresh-btn");
+  var label = document.getElementById("refresh-label");
+  var hint = document.getElementById("refresh-hint");
+  if (!btn) return;
+
+  /* Drop the cache-busting param from the address bar once loaded,
+     so a bookmark taken after refreshing stays clean. */
+  try {
+    var clean = new URL(window.location.href);
+    if (clean.searchParams.has("refresh")){
+      clean.searchParams.delete("refresh");
+      window.history.replaceState(null, "", clean.toString());
+    }
+  } catch(e){ /* leave the URL as is */ }
+
+  /* Restore the controls (and scroll) saved just before the refresh,
+     so reloading for fresh data doesn't lose the user's place. */
+  try {
+    var raw = window.sessionStorage && sessionStorage.getItem(STATE_KEY);
+    if (raw){
+      sessionStorage.removeItem(STATE_KEY);
+      var s = JSON.parse(raw);
+      if (typeof s.q === "string") document.getElementById("q").value = s.q.slice(0, 40);
+      if (typeof s.cap === "string" && /^\d+(\.\d+)?$/.test(s.cap)){
+        document.getElementById("cap").value = s.cap;
+      }
+      if (s.sort === "1" || s.sort === "2" || s.sort === "3"){
+        var sortSel = document.getElementById("sortsel");
+        sortSel.value = s.sort;
+        sortSel.dispatchEvent(new Event("change", {bubbles:true}));
+      }
+      var restoredView = false;
+      if (s.view === "all" || s.view === "1" || s.view === "2" || s.view === "3"){
+        var segBtns = document.querySelectorAll("#seg button");
+        for (var i = 0; i < segBtns.length; i++){
+          if (segBtns[i].getAttribute("data-view") === s.view){
+            segBtns[i].click();
+            restoredView = true;
+            break;
+          }
+        }
+      }
+      if (!restoredView){
+        document.getElementById("q").dispatchEvent(new Event("input", {bubbles:true}));
+      }
+      var wrap = document.getElementById("wrap");
+      if (wrap && typeof s.wrapTop === "number") wrap.scrollTop = s.wrapTop;
+      if (wrap && typeof s.wrapLeft === "number") wrap.scrollLeft = s.wrapLeft;
+      if (typeof s.pageY === "number") window.scrollTo(0, s.pageY);
+    }
+  } catch(e){ /* controls just start from their defaults */ }
+
+  btn.addEventListener("click", function(){
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.classList.add("refreshing");
+    btn.setAttribute("aria-busy", "true");
+    label.textContent = "Refreshing…";
+    if (hint) hint.textContent = "Loading the latest published data…";
+
+    try {
+      var onSeg = document.querySelector("#seg button.on");
+      var wrap = document.getElementById("wrap");
+      sessionStorage.setItem(STATE_KEY, JSON.stringify({
+        q: document.getElementById("q").value,
+        cap: document.getElementById("cap").value,
+        sort: document.getElementById("sortsel").value,
+        view: onSeg ? onSeg.getAttribute("data-view") : "all",
+        wrapTop: wrap ? wrap.scrollTop : 0,
+        wrapLeft: wrap ? wrap.scrollLeft : 0,
+        pageY: window.scrollY || 0
+      }));
+    } catch(e){ /* refresh still works without saved controls */ }
+
+    /* Brief pause so the Refreshing… state is visible, then reload
+       bypassing cache to pick up the latest published version. */
+    setTimeout(function(){
+      try {
+        var url = new URL(window.location.href);
+        url.searchParams.set("refresh", String(Date.now()));
+        window.location.replace(url.toString());
+      } catch(e){
+        window.location.reload();
+      }
+    }, 350);
+  });
+})();
+</script>
+</body>
+</html>
