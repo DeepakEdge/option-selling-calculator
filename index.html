@@ -129,6 +129,15 @@
       55%{transform:translateX(6px)}80%{transform:translateX(-3px)}}
   }
 
+  .tabs{display:flex;gap:8px;padding:14px 20px 0}
+  .tabs button{border:1px solid #cbd5e1;background:#fff;border-radius:10px 10px 0 0;padding:10px 20px;font-size:15px;font-weight:700;color:#41556b}
+  .tabs button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+  .kpis{display:flex;flex-wrap:wrap;gap:12px;margin:16px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 18px;min-width:160px}
+  .kpi .v{font-size:21px;font-weight:800}.kpi .l{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700}
+  .pos{color:var(--liq)} .neg{color:var(--ill)}
+  .dummy-wrap{margin:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:auto}
+  .dummy-wrap h2{margin:16px 16px 4px;font-size:16px}.dummy-wrap p{margin:4px 16px 12px;color:var(--muted);font-size:13px}
   .foot{margin:0 16px 26px;color:var(--muted);font-size:12.5px;line-height:1.65;max-width:1150px}
   .foot b{color:#3d5066}
 
@@ -197,6 +206,11 @@
   </div>
 </div>
 
+<div class="tabs" role="tablist">
+  <button type="button" id="tabbtn-calc" class="on">Calculator</button>
+  <button type="button" id="tabbtn-dummy">Dummy Book — 2σ Premium Harvest</button>
+</div>
+<div id="tab-calc">
 <div class="bar">
   <div class="ctl">
     <label for="q">Filter stock</label>
@@ -252,6 +266,14 @@
   Selling options carries theoretically unlimited risk on the CE leg; far-OTM premiums can vanish on a gap move.
 </p>
 
+</div>
+<div id="tab-dummy" hidden>
+  <div class="kpis" id="dummy-kpis"></div>
+  <div class="dummy-wrap"><h2>Open dummy positions</h2><p id="dummy-open-note">Paper trades only — no real orders. MTM updates with calculator data / daily mark.</p><table id="dummy-open"></table></div>
+  <div class="dummy-wrap"><h2>Trade log (closed)</h2><p>Every dummy trade taken, with entry, exit, reason and P&amp;L — profitability and benchmark record.</p><table id="dummy-log"></table></div>
+  <div class="dummy-wrap"><h2>Benchmarks</h2><p>Same capital rules: plain NIFTY 2σ strangle and naive top-ROC name.</p><table id="dummy-bench"></table></div>
+  <p class="foot"><b>Rules:</b> 2σ strangle, both legs traded, combined premium ≥ ₹1, spread ≤ 10%, IV ≥ 1.2× 20-day realised vol, no event before expiry, ROC top quartile. Max 5 names, ≤60% of ₹10L deployed. Exits: 50% profit, 2× premium stop-loss, spot within 0.5σ of strike, 4 DTE. Judged after 3 cycles vs benchmarks.</p>
+</div>
 <script>
 var DATA = [];
 var PAYLOAD = null;
@@ -451,10 +473,73 @@ function loadData(){
     PAYLOAD=p; DATA=p.rows||[];
     var a=document.getElementById('asof'); if(a) a.innerHTML=p.asofLabel+'<span class="tag" style="background:#22c55e;color:#052e12">Live</span>';
     var ma=document.getElementById('meta-asof'); if(ma) ma.textContent=p.asofLabel; var mm=document.getElementById('meta-margin'); if(mm) mm.textContent=p.marginLabel; var l=document.getElementById('lastupd'); if(l) l.textContent=p.marginLabel||p.asofLabel;
-    render();
+    render(); renderDummy();
   }).catch(e=>{var a=document.getElementById('asof'); if(a) a.textContent='Could not load data — tap Refresh';});
 }
-loadData();
+
+var TRADES=null;
+function esc(x){return String(x==null?"—":x).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+function signed(n){if(n==null)return "—";var c=n>=0?"pos":"neg";return '<span class="'+c+'">'+(n>=0?"+":"−")+inr(Math.abs(n))+"</span>";}
+function curPrem(pos,side){
+  var r=DATA.filter(function(x){return x.sym===pos.sym;})[0];
+  if(r){var l=r.sigmas[2][side]; if(l && !l.none && !l.stale && l.strike===pos[side.toLowerCase()+"Strike"]) return l.prem;}
+  return pos["cur"+side+"Prem"];
+}
+function posMTM(pos){
+  var ce=curPrem(pos,"CE"), pe=curPrem(pos,"PE");
+  if(ce==null||pe==null) return null;
+  return (pos.entryPrem-(ce+pe))*pos.lot*pos.lots;
+}
+function renderDummy(){
+  if(!TRADES) return;
+  var open=TRADES.positions.filter(function(x){return x.status==="open";});
+  var closed=TRADES.positions.filter(function(x){return x.status==="closed";});
+  var openMTM=0,known=true; open.forEach(function(x){var m=posMTM(x); if(m==null)known=false; else openMTM+=m;});
+  var realised=closed.reduce(function(a,x){return a+(x.pnl||0);},0);
+  var deployed=open.reduce(function(a,x){return a+(x.margin||0);},0);
+  var cap=TRADES.capital||1000000, total=realised+(known?openMTM:0);
+  document.getElementById("dummy-kpis").innerHTML=
+    [["Dummy capital",inr(cap)],["Deployed margin",inr(deployed)],["Open MTM",known?signed(openMTM):"—"],
+     ["Realised P&L",signed(realised)],["Total P&L",signed(total)+" <small>("+(total/cap*100).toFixed(2)+"%)</small>"],
+     ["Cycle",esc(TRADES.cycle)+" · "+esc(TRADES.cycleStatus)]]
+    .map(function(k){return '<div class="kpi"><div class="l">'+k[0]+'</div><div class="v">'+k[1]+"</div></div>";}).join("");
+  var h="<thead><tr><th class='stock'>Stock</th><th>Entry</th><th>PE / CE strikes</th><th>Entry prem</th><th>Current prem</th><th>Lots</th><th>Margin</th><th>MTM</th><th>Exit triggers</th></tr></thead><tbody>";
+  if(!open.length) h+='<tr><td colspan="9"><div class="empty">No open dummy positions yet. Cycle 1 entry screen: Thu 17 Dec 2026, ~10:30 AM IST.</div></td></tr>';
+  open.forEach(function(x){var ce=curPrem(x,"CE"),pe=curPrem(x,"PE");
+    h+="<tr><td class='stock'>"+esc(x.sym)+"<br><small>exp "+esc(x.expiry)+"</small></td><td>"+esc(x.entryDate)+"<br><small>spot "+esc(x.entrySpot)+"</small></td>"+
+    "<td>"+strikeFmt(x.peStrike)+" / "+strikeFmt(x.ceStrike)+"</td><td>"+num(x.entryPrem,2)+"</td><td>"+(ce==null||pe==null?"—":num(ce+pe,2))+"</td>"+
+    "<td>"+x.lots+"</td><td>"+inr(x.margin)+"</td><td>"+signed(posMTM(x))+"</td>"+
+    "<td><small>TP prem ≤ "+num(x.entryPrem/2,2)+"<br>SL prem ≥ "+num(x.entryPrem*2,2)+"</small></td></tr>";});
+  document.getElementById("dummy-open").innerHTML=h+"</tbody>";
+  h="<thead><tr><th class='stock'>Stock</th><th>Cycle</th><th>Entry</th><th>Exit</th><th>Strikes PE/CE</th><th>Prem in → out</th><th>Lots</th><th>P&L</th><th>Reason</th></tr></thead><tbody>";
+  if(!closed.length) h+='<tr><td colspan="9"><div class="empty">No closed trades yet — log fills as dummy trades exit.</div></td></tr>';
+  closed.slice().reverse().forEach(function(x){
+    h+="<tr><td class='stock'>"+esc(x.sym)+"</td><td>"+esc(x.cycle)+"</td><td>"+esc(x.entryDate)+"</td><td>"+esc(x.exitDate)+"</td>"+
+    "<td>"+strikeFmt(x.peStrike)+" / "+strikeFmt(x.ceStrike)+"</td><td>"+num(x.entryPrem,2)+" → "+num(x.exitPrem,2)+"</td><td>"+x.lots+"</td>"+
+    "<td>"+signed(x.pnl)+"</td><td>"+esc(x.exitReason)+"</td></tr>";});
+  document.getElementById("dummy-log").innerHTML=h+"</tbody>";
+  h="<thead><tr><th class='stock'>Benchmark</th><th>Position</th><th>Entry prem</th><th>Current / exit prem</th><th>P&L</th><th>Status</th></tr></thead><tbody>";
+  (TRADES.benchmarks||[]).forEach(function(b){
+    h+="<tr><td class='stock'>"+esc(b.name)+"</td><td>"+esc(b.position)+"</td><td>"+(b.entryPrem==null?"—":num(b.entryPrem,2))+"</td>"+
+    "<td>"+(b.curPrem==null?"—":num(b.curPrem,2))+"</td><td>"+signed(b.pnl)+"</td><td>"+esc(b.status)+"</td></tr>";});
+  if(!(TRADES.benchmarks||[]).length) h+='<tr><td colspan="6"><div class="empty">Benchmarks start with Cycle 1 entries.</div></td></tr>';
+  document.getElementById("dummy-bench").innerHTML=h+"</tbody>";
+}
+function loadTrades(){
+  fetch('trades.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(t=>{TRADES=t;renderDummy();})
+  .catch(e=>{document.getElementById("dummy-open-note").textContent="Could not load dummy book data — tap Refresh.";});
+}
+function showTab(which){
+  document.getElementById("tab-calc").hidden = which!=="calc";
+  document.getElementById("tab-dummy").hidden = which!=="dummy";
+  document.getElementById("tabbtn-calc").classList.toggle("on",which==="calc");
+  document.getElementById("tabbtn-dummy").classList.toggle("on",which==="dummy");
+  if(which==="dummy") renderDummy();
+}
+document.getElementById("tabbtn-calc").addEventListener("click",function(){showTab("calc");});
+document.getElementById("tabbtn-dummy").addEventListener("click",function(){showTab("dummy");});
+
+loadData(); loadTrades();
 </script>
 <script>
 (function(){
