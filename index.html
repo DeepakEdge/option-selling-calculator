@@ -271,7 +271,11 @@
 <div id="tab-dummy" hidden>
   <div class="kpis" id="dummy-kpis"></div>
   <div class="dummy-wrap"><h2>Open dummy positions</h2><p id="dummy-open-note">Paper trades only — no real orders. MTM updates with calculator data / daily mark.</p><table id="dummy-open"></table></div>
-  <div class="dummy-wrap"><h2>Trade log (closed)</h2><p>Every dummy trade taken, with entry, exit, reason and P&amp;L — profitability and benchmark record.</p><table id="dummy-log"></table></div>
+  <div class="dummy-wrap"><h2>Trade log (closed)</h2>
+  <div style="margin:0 16px 12px;display:flex;gap:8px;flex-wrap:wrap">
+    <button type="button" id="export-csv" style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:9px;padding:8px 16px;font-weight:700;color:#33475c">Export CSV</button>
+    <button type="button" id="export-xls" style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:9px;padding:8px 16px;font-weight:700;color:#33475c">Export Excel</button>
+  </div><p>Every dummy trade taken, with entry, exit, reason and P&amp;L — profitability and benchmark record.</p><table id="dummy-log"></table></div>
   <div class="dummy-wrap"><h2>Benchmarks</h2><p>Same capital rules: plain NIFTY 2σ strangle and naive top-ROC name.</p><table id="dummy-bench"></table></div>
   <p class="foot"><b>Rules:</b> 2σ strangle, both legs traded, combined premium ≥ ₹1, spread ≤ 10%, IV ≥ 1.2× 20-day realised vol, no event before expiry, ROC top quartile. Max 5 names, ≤60% of ₹10L deployed. Exits: 50% profit, 2× premium stop-loss, spot within 0.5σ of strike, 4 DTE. Judged after 3 cycles vs benchmarks.</p>
 </div>
@@ -533,7 +537,42 @@ function loadTrades(){
 function showTab(which){
   document.getElementById("tab-calc").hidden = which!=="calc";
   document.getElementById("tab-dummy").hidden = which!=="dummy";
-  document.getElementById("tabbtn-calc").classList.toggle("on",which==="calc");
+  
+function tradeRows(){
+  var head=["Symbol","Cycle","Status","Entry Date","Entry Spot","Expiry","PE Strike","CE Strike","Entry Premium","Exit/Current Premium","Lot Size","Lots","Margin","P&L","Exit Date","Exit Reason"];
+  var rows=[head];
+  (TRADES?TRADES.positions:[]).forEach(function(x){
+    var cur=(x.status==="closed")?x.exitPrem:((curPrem(x,"CE")||0)+(curPrem(x,"PE")||0));
+    var pnl=(x.status==="closed")?x.pnl:posMTM(x);
+    rows.push([x.sym,x.cycle,x.status,x.entryDate,x.entrySpot,x.expiry,x.peStrike,x.ceStrike,x.entryPrem,cur,x.lot,x.lots,x.margin,pnl,x.exitDate||"",x.exitReason||""]);
+  });
+  (TRADES?TRADES.benchmarks||[]:[]).forEach(function(b){
+    rows.push([b.name,"benchmark",b.status,"","","","","",b.entryPrem,b.curPrem,"","", "",b.pnl,"",""]);
+  });
+  return rows;
+}
+function download(name,content,type){
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([content],{type:type}));
+  a.download=name; document.body.appendChild(a); a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
+}
+function exportCSV(){
+  var csv=tradeRows().map(function(r){return r.map(function(c){
+    c=(c==null?"":String(c)); return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c;}).join(",");}).join("\n");
+  download("sigma-dummy-trades.csv","\ufeff"+csv,"text/csv;charset=utf-8");
+}
+function exportExcel(){
+  var rows=tradeRows();
+  var html="<html><head><meta charset='utf-8'></head><body><table border='1'>"+
+    rows.map(function(r,i){return "<tr>"+r.map(function(c){
+      return (i===0?"<th>":"<td>")+esc(c==null?"":c)+(i===0?"</th>":"</td>");}).join("")+"</tr>";}).join("")+
+    "</table></body></html>";
+  download("sigma-dummy-trades.xls",html,"application/vnd.ms-excel;charset=utf-8");
+}
+document.getElementById("export-csv").addEventListener("click",exportCSV);
+document.getElementById("export-xls").addEventListener("click",exportExcel);
+document.getElementById("tabbtn-calc").classList.toggle("on",which==="calc");
   document.getElementById("tabbtn-dummy").classList.toggle("on",which==="dummy");
   if(which==="dummy") renderDummy();
 }
