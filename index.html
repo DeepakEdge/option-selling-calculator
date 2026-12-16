@@ -527,7 +527,7 @@ function renderDummy(){
   document.getElementById("dummy-kpis").innerHTML=
     [["Dummy capital",inr(cap)],["Deployed margin",inr(deployed)],["Open MTM",known?signed(openMTM):"—"],
      ["Realised P&L",signed(realised)],["Total P&L",signed(total)+" <small>("+(total/cap*100).toFixed(2)+"%)</small>"],
-     ["Cycle",esc(TRADES.cycle)+" · "+esc(TRADES.cycleStatus)]]
+     ]
     .map(function(k){return '<div class="kpi"><div class="l">'+k[0]+'</div><div class="v">'+k[1]+"</div></div>";}).join("");
   var h="<thead><tr><th class='stock'>Stock</th><th>Entry</th><th>PE / CE strikes</th><th>Entry prem</th><th>Current prem</th><th>Lots</th><th>Margin</th><th>MTM</th><th>Exit triggers</th></tr></thead><tbody>";
   if(!open.length) h+='<tr><td colspan="9"><div class="empty">No open dummy positions yet. Cycle 1 entry screen: Thu 17 Dec 2026, ~10:30 AM IST.</div></td></tr>';
