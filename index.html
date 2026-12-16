@@ -345,8 +345,8 @@ function isEligible(r){
   if(!ce||!pe||ce.none||pe.none||ce.stale||pe.stale) return false;
   if(!ce.vol||!pe.vol) return false;
   if((ce.prem||0)+(pe.prem||0) < 1) return false;
-  if(ce.spread_pct!=null && ce.spread_pct>10) return false;
-  if(pe.spread_pct!=null && pe.spread_pct>10) return false;
+  if(ce.spread_pct==null || ce.spread_pct>10) return false;
+  if(pe.spread_pct==null || pe.spread_pct>10) return false;
   if(!r.iv_rv || r.iv_rv < 1.2) return false;
   return s.total_pct!=null && s.total_pct >= eligibleROC;
 }
@@ -383,7 +383,7 @@ function renderTable(rows, cap){
   });
   h += "</tr></thead><tbody>";
   if (!rows.length){
-    h += '<tr><td colspan="' + (4 + ns.length * 5) + '"><div class="empty">No stock matches that filter.</div></td></tr>';
+    h += '<tr><td colspan="' + (4 + ns.length * 5) + '"><div class="empty">No stock matches — none eligible right now (filters are strict; live spreads decide).</div></td></tr>';
   }
   rows.forEach(function(r){
     h += '<tr><td class="stock">' + r.sym + "<br><small>lot " + r.lot.toLocaleString("en-IN") + "</small></td>" +
@@ -420,7 +420,7 @@ function legCard(l, side, n){
 function renderCards(rows, cap){
   var ns = sigmasShown();
   if (!rows.length){
-    document.getElementById("cards").innerHTML = '<div class="empty">No stock matches that filter.</div>';
+    document.getElementById("cards").innerHTML = '<div class="empty">No stock matches — none eligible right now (filters are strict; live spreads decide).</div>';
     return;
   }
   var h = "";
@@ -455,7 +455,8 @@ function render(){
   }
   var rows = currentRows();
   document.getElementById("count").innerHTML =
-    "Showing <b>" + rows.length + "</b> of " + DATA.length + " stocks";
+    (eligibleOnly ? "Eligible only: <b>" + rows.length + "</b> of " + DATA.length + " stocks"
+                  : "Showing <b>" + rows.length + "</b> of " + DATA.length + " stocks");
   renderTable(rows, cap);
   renderCards(rows, cap);
 }
