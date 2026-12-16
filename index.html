@@ -203,7 +203,7 @@
 
 <div class="tabs" role="tablist">
   <button type="button" id="tabbtn-calc" class="on">Calculator</button>
-  <button type="button" id="tabbtn-dummy">Dummy Book — 2σ Premium Harvest</button>
+  <button type="button" id="tabbtn-dummy">Sigma Book</button>
 </div>
 <div id="tab-calc">
 <div class="bar">
@@ -238,7 +238,12 @@
       <option value="1">1σ total %</option>
       <option value="2">2σ total %</option>
       <option value="3">3σ total %</option>
+      <option value="score">Sigma Score (2σ)</option>
     </select>
+  </div>
+  <div class="ctl">
+    <label>Dummy-book filter</label>
+    <span class="seg"><button type="button" id="eligible-btn">Eligible only</button></span>
   </div>
   <div class="legend">Strike liquidity (volume / OI):
     <span class="dot liq">●</span> liquid&nbsp;
@@ -319,14 +324,14 @@ function legCells(l, n){
   return '<td class="s' + n + '" title="Volume ' + l.vol.toLocaleString("en-IN") +
       " · OI " + l.oi.toLocaleString("en-IN") + '">' +
       '<span class="strike ' + liqClass(l) + '">' + strikeFmt(l.strike) + "</span> (" + dist + ")" +
-      "<br><small>" + (l.stale ? '<span class="ill">no trade / stale prem</span>' : "prem " + num(l.prem, 2)) + "</small></td>" +
+      "<br><small>" + (l.stale ? '<span class="ill">no trade / stale prem</span>' : "prem " + num(l.prem, 2) + (l.spread_pct!=null ? " · spr " + l.spread_pct + "%" : "") + (l.delta!=null ? " · Δ " + l.delta : "")) + "</small></td>" +
     '<td class="s' + n + ' pnl">' + (l.stale || l.pnl === null ? "—" : inr(l.pnl) + "<br><small>(" + l.pnl_pct + "%)</small>") + "</td>";
 }
 
 function totalCell(s, n, cap){
   var t = totals(s, cap);
   var perLotPct = (s.total_pct === null || s.total_pct === undefined) ? "—" : s.total_pct + "%";
-  return '<td class="s' + n + ' total"><b>' + inr(t.tp) + "</b><br>" + pctPill(t.roc) +
+  return '<td class="s' + n + ' total"><b>' + inr(t.tp) + "</b><br>" + pctPill(t.roc) + (s.score!=null ? ' <span class="pct hi" title="Sigma Score: ROC '+s.score_parts.roc+'/40 · IV '+s.score_parts.iv+'/25 · Spread '+s.score_parts.spread+'/20 · Liquidity '+s.score_parts.liq+'/15">Score '+s.score+'</span>' : "") +
     "<br><small>" + t.lots + " lots · margin " + inr(t.deployed) + " of " + inr(cap) +
     "<br>1 lot: " + inr(s.total_pnl) + " (" + perLotPct + ") · margin " + inr(s.total_margin) +
     "</small></td>";
@@ -334,12 +339,28 @@ function totalCell(s, n, cap){
 
 function sigmasShown(){ return view === "all" ? [1, 2, 3] : [+view]; }
 
+var eligibleOnly = false;
+function isEligible(r){
+  var s=r.sigmas[2], ce=s.CE, pe=s.PE;
+  if(!ce||!pe||ce.none||pe.none||ce.stale||pe.stale) return false;
+  if(!ce.vol||!pe.vol) return false;
+  if((ce.prem||0)+(pe.prem||0) < 1) return false;
+  if(ce.spread_pct!=null && ce.spread_pct>10) return false;
+  if(pe.spread_pct!=null && pe.spread_pct>10) return false;
+  if(!r.iv_rv || r.iv_rv < 1.2) return false;
+  return s.total_pct!=null && s.total_pct >= eligibleROC;
+}
+var eligibleROC = 0;
 function currentRows(){
   var q = document.getElementById("q").value.trim().toUpperCase();
-  var rows = DATA.filter(function(r){ return r.sym.indexOf(q) !== -1; });
+  var clean = DATA.filter(function(r){var s=r.sigmas[2];return s.total_pct!=null&&s.CE.vol&&s.PE.vol&&!s.CE.stale&&!s.PE.stale;})
+                  .map(function(r){return r.sigmas[2].total_pct;}).sort(function(a,b){return a-b;});
+  eligibleROC = clean.length ? clean[Math.floor(clean.length*0.75)] : 0;
+  var rows = DATA.filter(function(r){ return r.sym.indexOf(q) !== -1 && (!eligibleOnly || isEligible(r)); });
   if (sortSigma){
     rows = rows.slice().sort(function(a, b){
-      var av = a.sigmas[sortSigma].total_pct, bv = b.sigmas[sortSigma].total_pct;
+      var av = sortSigma==="score" ? a.sigmas[2].score : a.sigmas[sortSigma].total_pct;
+      var bv = sortSigma==="score" ? b.sigmas[2].score : b.sigmas[sortSigma].total_pct;
       av = (av === null || av === undefined) ? -Infinity : av;
       bv = (bv === null || bv === undefined) ? -Infinity : bv;
       return sortDir === -1 ? bv - av : av - bv; // sortDir -1 => highest first
@@ -366,7 +387,7 @@ function renderTable(rows, cap){
   }
   rows.forEach(function(r){
     h += '<tr><td class="stock">' + r.sym + "<br><small>lot " + r.lot.toLocaleString("en-IN") + "</small></td>" +
-      "<td>" + num(r.spot, 2) + "</td><td>" + r.atm_iv + "%</td>" +
+      "<td>" + num(r.spot, 2) + "</td><td>" + r.atm_iv + "%" + (r.rv20 ? "<br><small>RV " + r.rv20 + "% · IV/RV " + r.iv_rv + "</small>" : "") + "</td>" +
       "<td>" + expiryFmt(r.expiry) + "<br><small>" + r.dte + "d to expiry</small></td>";
     ns.forEach(function(n){
       var s = r.sigmas[n];
@@ -450,7 +471,13 @@ document.getElementById("q").addEventListener("input", render);
 document.getElementById("cap").addEventListener("input", render);
 document.getElementById("sortsel").addEventListener("change", function(){
   if (!this.value){ sortSigma = null; render(); }
+  else if (this.value === "score"){ sortSigma = "score"; sortDir = -1; render(); }
   else setSort(+this.value, false);
+});
+document.getElementById("eligible-btn").addEventListener("click", function(){
+  eligibleOnly = !eligibleOnly;
+  this.classList.toggle("on", eligibleOnly);
+  render();
 });
 var chipBtns = document.querySelectorAll("#chips button");
 for (var i = 0; i < chipBtns.length; i++){
