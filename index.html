@@ -782,11 +782,16 @@ function scenIV(){var r=bRow();var iv=r?r.atm_iv:15;return iv*(1+(+document.getE
 function scenT(){var r=bRow();var dte=r?r.dte:12;var nd=+document.getElementById("s-days").value||0;
   return Math.max(dte-nd,0)/365;}
 function legPrem(l){return l.prem;}
+function legIV(l){var r=bRow();if(!r)return 0.15;
+  var T=Math.max(r.dte,1)/365,lo=0.01,hi=3;
+  for(var i=0;i<50;i++){var mid=(lo+hi)/2;
+    if(bsB(r.spot,l.strike,T,mid,l.typ)<l.prem)lo=mid;else hi=mid;}
+  return (lo+hi)/2*(1+(+document.getElementById("s-iv").value||0)/100);}
 function payoffAt(S,expiry){
   var r=bRow(); if(!r) return 0;
   var T=expiry?0:scenT(), iv=scenIV(), tot=0;
   bLegs.forEach(function(l){ if(!l.on) return;
-    var val=expiry?Math.max(0,l.typ==="CE"?S-l.strike:l.strike-S):bsB(S,l.strike,T,iv,l.typ);
+    var val=expiry?Math.max(0,l.typ==="CE"?S-l.strike:l.strike-S):bsB(S,l.strike,T,legIV(l),l.typ);
     tot+=(l.side==="SELL"?1:-1)*(l.prem-val)*r.lot*(l.lots||1);});
   return tot;}
 function premFor(strike,typ){
@@ -1086,7 +1091,7 @@ function renderGreeks(){
   var tot={delta:0,theta:0,gamma:0,vega:0};
   var h="<thead><tr><th>Position</th><th>IV</th><th>Delta</th><th>Theta</th><th>Gamma</th><th>Vega</th></tr></thead><tbody>";
   bLegs.forEach(function(l){if(!l.on)return;
-    var g=greeksB(S,l.strike,T,iv,l.typ);
+    var g=greeksB(S,l.strike,T,legIV(l),l.typ);
     var dir=(l.side==="BUY"?1:-1)*r.lot*l.lots;
     var d=g.delta*dir,t=g.theta*dir,gm=g.gamma*dir,v=g.vega*dir;
     tot.delta+=d;tot.theta+=t;tot.gamma+=gm;tot.vega+=v;
@@ -1107,7 +1112,7 @@ function renderPnL(){
   var r=bRow(),S=scenSpot(),T=scenT(),iv=scenIV(),total=0;
   var h="<thead><tr><th>Position</th><th>Entry Price</th><th>Current Price</th><th>P&L</th></tr></thead><tbody>";
   bLegs.forEach(function(l){if(!l.on)return;
-    var cur=bsB(S,l.strike,T,iv,l.typ);
+    var cur=bsB(S,l.strike,T,legIV(l),l.typ);
     var pnl=(l.side==="SELL"?1:-1)*(l.prem-cur)*r.lot*l.lots;total+=pnl;
     h+="<tr><td>"+(l.side==="BUY"?"+":"−")+l.lots+"x "+l.strike.toLocaleString("en-IN")+l.typ+
       "</td><td>"+l.prem+"</td><td>"+cur.toFixed(2)+"</td><td>"+signed(pnl)+"</td></tr>";});
