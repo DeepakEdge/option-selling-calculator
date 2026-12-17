@@ -1,1 +1,27 @@
-{"strategy": "Premium Harvest (Cycle 1: 2\u03c3)", "capital": 1000000, "cycle": 1, "cycleStatus": "Entry screen Thu 17 Dec 2026 ~10:30 AM IST", "updated": "2026-12-17", "positions": [], "benchmarks": [], "book": "Sigma Book"}
+{
+ "strategy": "Premium Harvest (Cycle 1: 2\u03c3)",
+ "capital": 1000000,
+ "cycle": 1,
+ "cycleStatus": "Cycle 1 entry screen 17 Dec 2026: no-trade (all top-quartile names breached stress cap); benchmarks recorded",
+ "updated": "2026-12-17",
+ "positions": [],
+ "benchmarks": [
+  {
+   "name": "NIFTY 2sigma benchmark",
+   "position": "2sigma strangle 24700PE/26350CE x1 lot (exp 22 Dec)",
+   "entryPrem": 14.75,
+   "curPrem": 14.75,
+   "pnl": 0,
+   "status": "open"
+  },
+  {
+   "name": "SIEMENS 2sigma top-ROC benchmark",
+   "position": "2sigma strangle 3400PE/4400CE x1 lot (exp 29 Dec)",
+   "entryPrem": 12.3,
+   "curPrem": 12.3,
+   "pnl": 0,
+   "status": "open"
+  }
+ ],
+ "book": "Sigma Book"
+}
