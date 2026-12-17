@@ -1456,11 +1456,8 @@ function initBuilder(){
     renderLegs();drawBuilder();
     document.getElementById("payoff").scrollIntoView({behavior:"smooth",block:"center"});});
   formToggle();syncBuilderStock();
-  /* default: 2σ strangle */
-  var r=bRow(),s=r.sigmas[2];
-  ["PE","CE"].forEach(function(t){var l=s[t];
-    if(l&&!l.none&&l.prem!=null)bLegs.push({side:"SELL",typ:t,strike:l.strike,prem:l.prem,lots:1,on:true});});
-  renderLegs();drawBuilder();
+  /* start empty — no pre-built position (user, 18 Dec) */
+  bLegs=[];bSel=-1;renderLegs();drawBuilder();
 }
 
 loadData(); loadTrades();
