@@ -395,9 +395,14 @@
     <button type="button" class="addpos" id="f-add">ADD POSITION</button>
   </div>
   <div style="margin-top:14px">
-    <button type="button" class="chain-bar" id="chain-toggle">Option Chain — sigma strikes (click LTP to add) ▾</button>
-    <div id="chain-wrap" hidden><table class="chain-table" id="chain-table"></table>
-    <p style="color:#71808f;font-size:12px;margin:8px 0 0">Chain shows the live 1σ/2σ/3σ strikes from Sigma data. Click a Call LTP or Put LTP to add that leg (Sell, 1 lot) — flip Buy/Sell in the positions panel.</p></div>
+    <button type="button" class="chain-bar" id="chain-toggle">Option Chain (click LTP to add leg) ▾</button>
+    <div id="chain-wrap" hidden>
+    <div style="display:flex;gap:8px;margin:10px 0 2px">
+      <button type="button" id="chain-near" class="reset-btn" style="background:#1d9d57;color:#fff;border-color:#1d9d57">NEAR STRIKES</button>
+      <button type="button" id="chain-all" class="reset-btn">ALL STRIKES</button>
+    </div>
+    <div style="overflow-x:auto"><table class="chain-table" id="chain-table"></table></div>
+    <p style="color:#71808f;font-size:12px;margin:8px 0 0">Live chain from Angel One (nearest expiry). Click a Call LTP / Put LTP to add that leg with the Buy/Sell + lots set above. Max OI highlighted green, ATM row yellow.</p></div>
   </div>
 </div>
 
@@ -796,6 +801,8 @@ function payoffAt(S,expiry){
   return tot;}
 function premFor(strike,typ){
   var r=bRow(); if(!r) return 0;
+  if(CHAIN&&CHAIN[r.sym]){var row=CHAIN[r.sym].rows.filter(function(x){return x.k===strike;})[0];
+    var o=row&&row[typ.toLowerCase()]; if(o&&o.ltp>0) return o.ltp;}
   for(var n=1;n<=3;n++){var l=r.sigmas[n]&&r.sigmas[n][typ];
     if(l&&!l.none&&l.strike===strike&&l.prem!=null) return l.prem;}
   return Math.round(bsB(r.spot,strike,Math.max(r.dte,1)/365,r.atm_iv/100,typ)*20)/20;}
@@ -912,27 +919,52 @@ function syncBuilderStock(){
   document.getElementById("f-iv").value=r.atm_iv;
   renderChain();
 }
+var CHAIN=null, chainAll=false;
+function loadChain(cb){
+  if(CHAIN){cb&&cb();return;}
+  fetch("chain.json?t="+Date.now()).then(function(r){return r.json();})
+    .then(function(j){CHAIN=j.chains||{};renderChain();cb&&cb();})
+    .catch(function(){renderChainFallback();});
+}
 function renderChain(){
   var r=bRow();if(!r)return;
-  var rows={};
-  for(var n=1;n<=3;n++){["CE","PE"].forEach(function(t){var l=r.sigmas[n]&&r.sigmas[n][t];
-    if(l&&!l.none){rows[l.strike]=rows[l.strike]||{};rows[l.strike][t]={prem:l.prem,sigma:n,vol:l.vol,oi:l.oi,delta:l.delta};}});}
-  var strikes=Object.keys(rows).map(Number).sort(function(a,b){return a-b;});
-  var h="<thead><tr><th>Call σ</th><th>Call Delta</th><th>Call OI</th><th>Call LTP</th><th>Strike</th><th>Put LTP</th><th>Put OI</th><th>Put Delta</th><th>Put σ</th></tr></thead><tbody>";
-  strikes.forEach(function(k){var c=rows[k].CE,p=rows[k].PE;
-    var atm=Math.abs(k-r.spot)===Math.min.apply(null,strikes.map(function(x){return Math.abs(x-r.spot);}));
-    h+='<tr'+(atm?' class="atm"':"")+"><td>"+(c?c.sigma+"σ":"—")+"</td><td>"+(c&&c.delta!=null?c.delta:"—")+"</td><td>"+
-      (c&&c.oi!=null?Number(c.oi).toLocaleString("en-IN"):"—")+"</td>"+
-      '<td>'+(c?'<span class="ltp-c" data-chain="CE|'+k+"|"+c.prem+'">'+c.prem+"</span>":"—")+"</td>"+
-      "<td><b>"+k.toLocaleString("en-IN")+"</b></td>"+
-      '<td>'+(p?'<span class="ltp-p" data-chain="PE|'+k+"|"+p.prem+'">'+p.prem+"</span>":"—")+"</td>"+
-      "<td>"+(p&&p.oi!=null?Number(p.oi).toLocaleString("en-IN"):"—")+"</td><td>"+(p&&p.delta!=null?p.delta:"—")+"</td><td>"+(p?p.sigma+"σ":"—")+"</td></tr>";});
+  if(!CHAIN){document.getElementById("chain-table").innerHTML=
+    "<tbody><tr><td>Loading option chain…</td></tr></tbody>";loadChain();return;}
+  var ch=CHAIN[r.sym];
+  if(!ch||!ch.rows||!ch.rows.length){renderChainFallback();return;}
+  var rows=ch.rows.slice();
+  if(!chainAll){
+    var atmIdx=0,best=1e18;
+    rows.forEach(function(x,i){var d=Math.abs(x.k-r.spot);if(d<best){best=d;atmIdx=i;}});
+    rows=rows.slice(Math.max(0,atmIdx-10),atmIdx+11);
+  }
+  var maxCeOi=Math.max.apply(null,rows.map(function(x){return x.ce?x.ce.oi:0;}));
+  var maxPeOi=Math.max.apply(null,rows.map(function(x){return x.pe?x.pe.oi:0;}));
+  var atmK=rows.reduce(function(a,x){return Math.abs(x.k-r.spot)<Math.abs(a-r.spot)?x.k:a;},rows[0].k);
+  function cell(v){return v==null?"—":v;}
+  function oiCell(o,max){return '<td'+(o&&o.oi===max&&max>0?' style="background:#d9f2e2;font-weight:800"':"")+">"+
+    (o?Number(o.oi).toLocaleString("en-IN"):"—")+"</td>";}
+  var h="<thead><tr><th>ITM Prob.</th><th>Call IV</th><th>Call Delta</th><th>Call OI</th><th>Call LTP</th>"+
+    "<th>Strike Price</th><th>Put LTP</th><th>Put OI</th><th>Put Delta</th><th>Put IV</th><th>ITM Prob.</th></tr></thead><tbody>";
+  rows.forEach(function(x){
+    h+='<tr'+(x.k===atmK?' class="atm"':"")+"><td>"+(x.ce?x.ce.itm+"%":"—")+"</td><td>"+(x.ce?cell(x.ce.iv):"—")+
+      "</td><td>"+(x.ce?x.ce.delta:"—")+"</td>"+oiCell(x.ce,maxCeOi)+
+      "<td>"+(x.ce&&x.ce.ltp>0?'<span class="ltp-c" data-chain="CE|'+x.k+"|"+x.ce.ltp+'">'+x.ce.ltp+"</span>":"—")+"</td>"+
+      "<td><b>"+x.k.toLocaleString("en-IN")+"</b></td>"+
+      "<td>"+(x.pe&&x.pe.ltp>0?'<span class="ltp-p" data-chain="PE|'+x.k+"|"+x.pe.ltp+'">'+x.pe.ltp+"</span>":"—")+"</td>"+
+      oiCell(x.pe,maxPeOi)+"<td>"+(x.pe?x.pe.delta:"—")+"</td><td>"+(x.pe?cell(x.pe.iv):"—")+
+      "</td><td>"+(x.pe?x.pe.itm+"%":"—")+"</td></tr>";});
   document.getElementById("chain-table").innerHTML=h+"</tbody>";
-  var els=document.querySelectorAll("[data-chain]");
-  for(var i=0;i<els.length;i++) els[i].addEventListener("click",function(){
-    var a=this.getAttribute("data-chain").split("|");
-    bLegs.push({side:"SELL",typ:a[0],strike:+a[1],prem:+a[2],lots:1,on:true});
-    renderLegs();drawBuilder();});
+  document.querySelectorAll("[data-chain]").forEach(function(el){
+    el.addEventListener("click",function(){
+      var a=this.getAttribute("data-chain").split("|");
+      bLegs.push({side:bForm.side,typ:a[0],strike:+a[1],prem:+a[2],
+        lots:+document.getElementById("f-lots").value||1,on:true});
+      renderLegs();drawBuilder();});});
+}
+function renderChainFallback(){
+  document.getElementById("chain-table").innerHTML=
+    "<tbody><tr><td>Chain data unavailable — tap Refresh on Calculator tab.</td></tr></tbody>";
 }
 function renderLegs(){
   var r=bRow();
@@ -1156,7 +1188,14 @@ function initBuilder(){
       lots:+document.getElementById("f-lots").value||1,on:true});
     renderLegs();drawBuilder();});
   document.getElementById("chain-toggle").addEventListener("click",function(){
-    var w=document.getElementById("chain-wrap");w.hidden=!w.hidden;});
+    var w=document.getElementById("chain-wrap");w.hidden=!w.hidden;if(!w.hidden)loadChain();});
+  document.getElementById("chain-near").addEventListener("click",function(){
+    chainAll=false;this.style.background="#1d9d57";this.style.color="#fff";
+    var a=document.getElementById("chain-all");a.style.background="#fff";a.style.color="#41556b";renderChain();});
+  document.getElementById("chain-all").addEventListener("click",function(){
+    chainAll=true;this.style.background="#1d9d57";this.style.color="#fff";
+    var n=document.getElementById("chain-near");n.style.background="#fff";n.style.color="#41556b";renderChain();});
+  loadChain();
   document.getElementById("b-reset").addEventListener("click",function(){
     bLegs=[];["s-spot","s-iv","s-days"].forEach(function(id){document.getElementById(id).value=0;});
     renderLegs();drawBuilder();});
