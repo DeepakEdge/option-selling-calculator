@@ -1177,14 +1177,14 @@ function drawBuilder(rerenderLegs){
     var t1="t+"+nd+" P&L "+inr(payoffAt(S,false));
     var t2="Expiry P&L "+inr(payoffAt(S,true));
     var t3="Chg. from Spot: ("+((S/baseSpot-1)*100).toFixed(2)+"%)";
-    var bx=Math.min(Math.max(X(S)+12,L),W-210);
+    var bx=Math.min(Math.max(X(S)+12,L),W-246);
     c2.fillStyle="rgba(255,255,255,.96)";c2.strokeStyle="#1565c0";
-    c2.beginPath();c2.rect(bx,Tp+8,196,64);c2.fill();c2.stroke();
+    c2.beginPath();c2.rect(bx,Tp+8,232,64);c2.fill();c2.stroke();
     c2.fillStyle="#16324a";c2.textAlign="left";c2.font="bold 12.5px Segoe UI,system-ui";
     c2.fillText(Math.round(S).toLocaleString("en-IN"),bx+10,Tp+26);
     c2.font="12.5px Segoe UI,system-ui";c2.fillStyle="#1565c0";c2.fillText(t1,bx+10,Tp+44);
     c2.fillStyle="#e67e22";c2.fillText(t2,bx+10,Tp+60);
-    c2.fillStyle="#5b6b7c";c2.fillText(t3,bx+96,Tp+26);
+    c2.fillStyle="#5b6b7c";c2.textAlign="right";c2.fillText(t3,bx+222,Tp+26);c2.textAlign="left";
     c2.strokeStyle="#94a3b8";c2.setLineDash([4,4]);
     c2.beginPath();c2.moveTo(X(S),Tp);c2.lineTo(X(S),H-B);c2.stroke();c2.setLineDash([]);
   };
