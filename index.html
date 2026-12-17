@@ -336,6 +336,11 @@
 .chain-table td{padding:6px;text-align:center;border-bottom:1px solid #edf1f4}
 .chain-table tr.atm{background:#fff8d6}
 .ltp-c{color:#1565c0;font-weight:800;cursor:pointer}.ltp-p{color:#d35400;font-weight:800;cursor:pointer}
+.ltp-wrap{position:relative;display:inline-block;padding:2px 4px}
+.ltp-bs{display:none;position:absolute;left:50%;transform:translateX(-50%);top:-6px;z-index:5;gap:3px}
+.ltp-wrap:hover .ltp-bs{display:inline-flex}
+.ltp-bs button{border:0;border-radius:5px;width:26px;height:24px;font-weight:800;color:#fff;font-size:13px;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.ltp-bs .b{background:#1d9d57}.ltp-bs .s{background:#d43a2f}
 .results{display:grid;grid-template-columns:minmax(300px,1fr) minmax(420px,2fr);gap:12px}
 @media(max-width:900px){.results{grid-template-columns:1fr}}
 .leg-item{display:flex;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px solid #edf1f4;font-size:13.5px}
@@ -371,15 +376,6 @@
     <div style="margin-left:auto;text-align:right"><label>Pay-off date</label><div id="b-payoff-date" style="font-weight:800;color:#16324a;font-size:15px">—</div></div>
   </div>
   <div class="chips" id="b-chips"></div>
-  <hr style="border:0;border-top:1px solid #edf1f4;margin:14px 0">
-  <div style="display:flex;gap:16px;flex-wrap:wrap">
-    <div class="dirbtns">
-      <button type="button" data-dir="bull">BULLISH</button>
-      <button type="button" data-dir="bear">BEARISH</button>
-      <button type="button" data-dir="non" class="on-non">NON-DIRECTIONAL</button>
-    </div>
-    <div class="presets" id="b-presets"></div>
-  </div>
   <hr style="border:0;border-top:1px solid #edf1f4;margin:14px 0">
   <div id="b-banner" hidden style="background:#d43a2f;color:#fff;border-radius:8px;padding:10px 14px;font-weight:700;margin-bottom:12px">The selected option strike is not liquid or not traded on this day. Please try another strike.</div>
   <div class="op-row">
@@ -491,6 +487,17 @@
   <button type="button" class="buy-big" id="save-confirm">SAVE STRATEGY</button>
   <button type="button" class="reset-btn" id="save-close" style="width:100%;margin-top:10px;color:#d43a2f">CLOSE</button>
   <p style="color:#71808f;font-size:12px">Saved in this browser only (local storage).</p>
+</div></div>
+
+<div class="modal-bg" id="chain-entry-modal"><div class="modal" style="width:min(360px,94vw)">
+  <h3 id="ce-title">Add Position</h3>
+  <div class="op-row"><div><label>Buy / Sell</label>
+    <span class="radio-pill"><button type="button" id="ce-buy">Buy</button><button type="button" id="ce-sell">Sell</button></span></div>
+    <div><label>Lot Qty.</label><span class="stepper"><button type="button" id="ce-minus">−</button><input id="ce-lots" type="number" value="1" min="1"><button type="button" id="ce-plus">+</button></span></div></div>
+  <div class="op-row"><div style="flex:1"><label>Premium</label><input id="ce-prem" type="number" step="any" style="width:100%"></div>
+  <div style="flex:1"><label>Strike</label><input id="ce-strike" type="number" step="any" style="width:100%"></div></div>
+  <button type="button" class="buy-big" id="ce-add">ADD POSITION</button>
+  <button type="button" class="reset-btn" id="ce-close" style="width:100%;margin-top:10px;color:#d43a2f">CLOSE</button>
 </div></div>
 </div>
 
@@ -780,7 +787,7 @@ function showTab(which){
   document.getElementById("tabbtn-dummy").classList.toggle("on",which==="dummy");
   document.getElementById("tabbtn-builder").classList.toggle("on",which==="builder");
   if(which==="dummy") renderDummy();
-  if(which==="builder"){ initBuilder(); drawBuilder(); }
+  if(which==="builder"){ initBuilder(); requestAnimationFrame(function(){drawBuilder();}); setTimeout(drawBuilder,120); }
 }
 function download(name,content,type){
   var a=document.createElement("a");
@@ -998,9 +1005,9 @@ function renderChain(){
   rows.forEach(function(x){
     h+='<tr'+(x.k===atmK?' class="atm"':"")+"><td>"+(x.ce?x.ce.itm+"%":"—")+"</td><td>"+(x.ce?cell(x.ce.iv):"—")+
       "</td><td>"+(x.ce?x.ce.delta:"—")+"</td>"+oiCell(x.ce,maxCeOi)+
-      "<td>"+(x.ce&&x.ce.ltp>0?'<span class="ltp-c" data-chain="CE|'+x.k+"|"+x.ce.ltp+'">'+x.ce.ltp+"</span>":"—")+"</td>"+
+      "<td>"+(x.ce&&x.ce.ltp>0?'<span class="ltp-wrap"><span class="ltp-c">'+x.ce.ltp+'</span><span class="ltp-bs"><button type="button" class="b" data-chain-bs="BUY|CE|'+x.k+"|"+x.ce.ltp+'">B</button><button type="button" class="s" data-chain-bs="SELL|CE|'+x.k+"|"+x.ce.ltp+'">S</button></span></span>':"—")+"</td>"+
       "<td><b>"+x.k.toLocaleString("en-IN")+"</b></td>"+
-      "<td>"+(x.pe&&x.pe.ltp>0?'<span class="ltp-p" data-chain="PE|'+x.k+"|"+x.pe.ltp+'">'+x.pe.ltp+"</span>":"—")+"</td>"+
+      "<td>"+(x.pe&&x.pe.ltp>0?'<span class="ltp-wrap"><span class="ltp-p">'+x.pe.ltp+'</span><span class="ltp-bs"><button type="button" class="b" data-chain-bs="BUY|PE|'+x.k+"|"+x.pe.ltp+'">B</button><button type="button" class="s" data-chain-bs="SELL|PE|'+x.k+"|"+x.pe.ltp+'">S</button></span></span>':"—")+"</td>"+
       oiCell(x.pe,maxPeOi)+"<td>"+(x.pe?x.pe.delta:"—")+"</td><td>"+(x.pe?cell(x.pe.iv):"—")+
       "</td><td>"+(x.pe?x.pe.itm+"%":"—")+"</td></tr>";});
   var totalRows=allRows.length;
@@ -1021,12 +1028,11 @@ function renderChain(){
   per.addEventListener("change",function(){chainPerPage=+this.value;chainPage=0;renderChain();});
   document.getElementById("chain-prev").addEventListener("click",function(){if(chainPage>0){chainPage--;renderChain();}});
   document.getElementById("chain-next").addEventListener("click",function(){chainPage++;renderChain();});
-  document.querySelectorAll("[data-chain]").forEach(function(el){
-    el.addEventListener("click",function(){
-      var a=this.getAttribute("data-chain").split("|");
-      bLegs.push({side:bForm.side,typ:a[0],strike:+a[1],prem:+a[2],
-        lots:+document.getElementById("f-lots").value||1,on:true});
-      renderLegs();drawBuilder();});});
+  document.querySelectorAll("[data-chain-bs]").forEach(function(el){
+    el.addEventListener("click",function(ev){
+      ev.stopPropagation();
+      var a=this.getAttribute("data-chain-bs").split("|");
+      openChainEntry(a[0],a[1],+a[2],+a[3]);});});
 }
 function renderChainFallback(){
   document.getElementById("chain-table").innerHTML=
@@ -1115,9 +1121,12 @@ function drawBuilder(rerenderLegs){
   var sigMove=baseSpot*(r.atm_iv/100)*Math.sqrt(Math.max(r.dte,1)/365);
   var bands=[[-2,-1],[-1,0],[0,1],[1,2]];
   bands.forEach(function(b,i){
-    c.fillStyle=i%2?"rgba(29,157,87,.05)":"rgba(0,0,0,0)";
+    c.fillStyle=i%2?"rgba(29,157,87,.10)":"rgba(0,151,167,.04)";
     c.fillRect(X(baseSpot+b[0]*sigMove),Tp,X(baseSpot+b[1]*sigMove)-X(baseSpot+b[0]*sigMove),ph);});
-  c.font="11px Segoe UI,system-ui";c.fillStyle="#5b6b7c";c.textAlign="center";
+  c.strokeStyle="rgba(29,157,87,.45)";c.setLineDash([3,4]);
+  [-2,-1,1,2].forEach(function(n){c.beginPath();c.moveTo(X(baseSpot+n*sigMove),Tp);c.lineTo(X(baseSpot+n*sigMove),H-B);c.stroke();});
+  c.setLineDash([]);
+  c.font="bold 12px Segoe UI,system-ui";c.fillStyle="#14713c";c.textAlign="center";
   [-2,-1,1,2].forEach(function(n){c.fillText((n>0?"+":"")+n+"σ",X(baseSpot+n*sigMove),Tp-8);});
   c.fillStyle="#16324a";c.font="bold 14px Segoe UI,system-ui";
   c.fillText(r.sym,W/2,16);
@@ -1141,7 +1150,7 @@ function drawBuilder(rerenderLegs){
   fillPath(ys,"rgba(212,58,47,.13)",false);
   c.strokeStyle="#94a3b8";c.beginPath();c.moveTo(L,Y(0));c.lineTo(W-R,Y(0));c.stroke();
   /* target dashed blue */
-  c.strokeStyle="#1565c0";c.setLineDash([7,5]);c.lineWidth=2;c.beginPath();
+  c.strokeStyle="#1565c0";c.setLineDash([7,5]);c.lineWidth=2.4;c.beginPath();
   xs.forEach(function(s,i){i?c.lineTo(X(s),Y(yt[i])):c.moveTo(X(s),Y(yt[i]));});c.stroke();c.setLineDash([]);
   /* expiry: green above zero, orange below */
   [[true,"#1d9d57"],[false,"#e67e22"]].forEach(function(cfg){
@@ -1284,6 +1293,21 @@ function renderPnL(){
       bLegs[+this.getAttribute("data-exit")].exit=this.value===""?null:+this.value;
       renderLegs();drawBuilder(false);});});
 }
+var ceEntry=null;
+function openChainEntry(side,typ,strike,prem){
+  ceEntry={side:side,typ:typ,strike:strike,prem:prem};
+  var r=bRow();
+  document.getElementById("ce-title").textContent=(r?r.sym+" ":"")+strike.toLocaleString("en-IN")+typ+" — "+side;
+  document.getElementById("ce-strike").value=strike;
+  document.getElementById("ce-prem").value=prem;
+  document.getElementById("ce-lots").value=1;
+  ceToggle();
+  document.getElementById("chain-entry-modal").classList.add("show");
+}
+function ceToggle(){
+  document.getElementById("ce-buy").className=ceEntry&&ceEntry.side==="BUY"?"buy-on":"";
+  document.getElementById("ce-sell").className=ceEntry&&ceEntry.side==="SELL"?"sell-on":"";
+}
 function initBuilder(){
   if(bInit||!DATA.length)return;bInit=true;
   var sel=document.getElementById("b-sym");
@@ -1411,7 +1435,25 @@ function initBuilder(){
       drawBuilder(false);});});
   document.addEventListener("keydown",function(ev){
     if(ev.key==="Escape")document.querySelectorAll(".modal-bg.show").forEach(function(m){m.classList.remove("show");});});
-  formToggle();renderPresets();syncBuilderStock();
+  document.getElementById("ce-buy").addEventListener("click",function(){ceEntry.side="BUY";ceToggle();});
+  document.getElementById("ce-sell").addEventListener("click",function(){ceEntry.side="SELL";ceToggle();});
+  document.getElementById("ce-minus").addEventListener("click",function(){
+    var i=document.getElementById("ce-lots");i.value=Math.max(1,(+i.value||1)-1);});
+  document.getElementById("ce-plus").addEventListener("click",function(){
+    var i=document.getElementById("ce-lots");i.value=(+i.value||1)+1;});
+  document.getElementById("ce-close").addEventListener("click",function(){
+    document.getElementById("chain-entry-modal").classList.remove("show");});
+  document.getElementById("ce-add").addEventListener("click",function(){
+    if(!ceEntry)return;
+    bLegs.push({side:ceEntry.side,typ:ceEntry.typ,
+      strike:+document.getElementById("ce-strike").value||ceEntry.strike,
+      prem:+document.getElementById("ce-prem").value||ceEntry.prem,
+      lots:Math.max(1,+document.getElementById("ce-lots").value||1),on:true});
+    bSel=bLegs.length-1;
+    document.getElementById("chain-entry-modal").classList.remove("show");
+    renderLegs();drawBuilder();
+    document.getElementById("payoff").scrollIntoView({behavior:"smooth",block:"center"});});
+  formToggle();syncBuilderStock();
   /* default: 2σ strangle */
   var r=bRow(),s=r.sigmas[2];
   ["PE","CE"].forEach(function(t){var l=s[t];
