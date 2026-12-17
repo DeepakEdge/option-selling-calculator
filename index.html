@@ -616,19 +616,12 @@ function loadTrades(){
 function showTab(which){
   document.getElementById("tab-calc").hidden = which!=="calc";
   document.getElementById("tab-dummy").hidden = which!=="dummy";
-  
-function tradeRows(){
-  var head=["Symbol","Cycle","Status","Entry Date","Entry Spot","Expiry","PE Strike","CE Strike","Entry Premium","Exit/Current Premium","Lot Size","Lots","Margin","P&L","Exit Date","Exit Reason"];
-  var rows=[head];
-  (TRADES?TRADES.positions:[]).forEach(function(x){
-    var cur=(x.status==="closed")?x.exitPrem:((curPrem(x,"CE")||0)+(curPrem(x,"PE")||0));
-    var pnl=(x.status==="closed")?x.pnl:posMTM(x);
-    rows.push([x.sym,x.cycle,x.status,x.entryDate,x.entrySpot,x.expiry,x.peStrike,x.ceStrike,x.entryPrem,cur,x.lot,x.lots,x.margin,pnl,x.exitDate||"",x.exitReason||""]);
-  });
-  (TRADES?TRADES.benchmarks||[]:[]).forEach(function(b){
-    rows.push([b.name,"benchmark",b.status,"","","","","",b.entryPrem,b.curPrem,"","", "",b.pnl,"",""]);
-  });
-  return rows;
+  document.getElementById("tab-builder").hidden = which!=="builder";
+  document.getElementById("tabbtn-calc").classList.toggle("on",which==="calc");
+  document.getElementById("tabbtn-dummy").classList.toggle("on",which==="dummy");
+  document.getElementById("tabbtn-builder").classList.toggle("on",which==="builder");
+  if(which==="dummy") renderDummy();
+  if(which==="builder"){ initBuilder(); drawBuilder(); }
 }
 function download(name,content,type){
   var a=document.createElement("a");
@@ -651,10 +644,6 @@ function exportExcel(){
 }
 document.getElementById("export-csv").addEventListener("click",exportCSV);
 document.getElementById("export-xls").addEventListener("click",exportExcel);
-document.getElementById("tabbtn-calc").classList.toggle("on",which==="calc");
-  document.getElementById("tabbtn-dummy").classList.toggle("on",which==="dummy");
-  if(which==="dummy") renderDummy();
-}
 document.getElementById("tabbtn-calc").addEventListener("click",function(){showTab("calc");});
 document.getElementById("tabbtn-dummy").addEventListener("click",function(){showTab("dummy");});
 document.getElementById("tabbtn-builder").addEventListener("click",function(){showTab("builder");});
