@@ -754,7 +754,7 @@ function renderDummy(){
      ]
     .map(function(k){return '<div class="kpi"><div class="l">'+k[0]+'</div><div class="v">'+k[1]+"</div></div>";}).join("");
   var h="<thead><tr><th class='stock'>Stock</th><th>Entry</th><th>PE / CE strikes</th><th>Entry prem</th><th>Current prem</th><th>Lots</th><th>Margin</th><th>MTM</th><th>Exit triggers</th></tr></thead><tbody>";
-  if(!open.length) h+='<tr><td colspan="9"><div class="empty">No open dummy positions yet. Cycle 1 entry screen: Thu 17 Dec 2026, ~10:30 AM IST.</div></td></tr>';
+  if(!open.length) h+='<tr><td colspan="9"><div class="empty">No open dummy positions yet. Sigma Book screens continuously in market hours and enters when all filters pass.</div></td></tr>';
   open.forEach(function(x){var ce=curPrem(x,"CE"),pe=curPrem(x,"PE");
     h+="<tr><td class='stock'>"+esc(x.sym)+"<br><small>exp "+esc(x.expiry)+"</small></td><td>"+esc(x.entryDate)+"<br><small>spot "+esc(x.entrySpot)+"</small></td>"+
     "<td>"+strikeFmt(x.peStrike)+" / "+strikeFmt(x.ceStrike)+"</td><td>"+num(x.entryPrem,2)+"</td><td>"+(ce==null||pe==null?"—":num(ce+pe,2))+"</td>"+
@@ -1100,7 +1100,9 @@ function drawBuilder(rerenderLegs){
   var r=bRow();if(!r)return;
   syncChipsOnly();
   var spot=scenSpot(),baseSpot=r.spot;
-  var lo=bZoom?bZoom[0]:baseSpot*0.88,hi=bZoom?bZoom[1]:baseSpot*1.12,N=260,xs=[],ys=[],yt=[];
+  var sigMove0=baseSpot*(r.atm_iv/100)*Math.sqrt(Math.max(r.dte,1)/365);
+  var range=Math.max(baseSpot*0.12,sigMove0*3.4);
+  var lo=bZoom?bZoom[0]:baseSpot-range,hi=bZoom?bZoom[1]:baseSpot+range,N=320,xs=[],ys=[],yt=[];
   if(!bLegs.some(function(l){return l.on&&!l.closed;})){
     var cv0=document.getElementById("payoff"),c0=cv0.getContext("2d");
     var dpr0=window.devicePixelRatio||1,W0=cv0.clientWidth||900;
@@ -1119,15 +1121,15 @@ function drawBuilder(rerenderLegs){
   function X(s){return L+(s-lo)/(hi-lo)*pw;} function Y(v){return Tp+(ymax-v)/(ymax-ymin)*ph;}
   /* SD bands */
   var sigMove=baseSpot*(r.atm_iv/100)*Math.sqrt(Math.max(r.dte,1)/365);
-  var bands=[[-2,-1],[-1,0],[0,1],[1,2]];
+  var bands=[[-3,-2],[-2,-1],[-1,0],[0,1],[1,2],[2,3]];
   bands.forEach(function(b,i){
     c.fillStyle=i%2?"rgba(29,157,87,.10)":"rgba(0,151,167,.04)";
     c.fillRect(X(baseSpot+b[0]*sigMove),Tp,X(baseSpot+b[1]*sigMove)-X(baseSpot+b[0]*sigMove),ph);});
   c.strokeStyle="rgba(29,157,87,.45)";c.setLineDash([3,4]);
-  [-2,-1,1,2].forEach(function(n){c.beginPath();c.moveTo(X(baseSpot+n*sigMove),Tp);c.lineTo(X(baseSpot+n*sigMove),H-B);c.stroke();});
+  [-3,-2,-1,1,2,3].forEach(function(n){c.beginPath();c.moveTo(X(baseSpot+n*sigMove),Tp);c.lineTo(X(baseSpot+n*sigMove),H-B);c.stroke();});
   c.setLineDash([]);
   c.font="bold 12px Segoe UI,system-ui";c.fillStyle="#14713c";c.textAlign="center";
-  [-2,-1,1,2].forEach(function(n){c.fillText((n>0?"+":"")+n+"σ",X(baseSpot+n*sigMove),Tp-8);});
+  [-3,-2,-1,1,2,3].forEach(function(n){c.fillText((n>0?"+":"")+n+"σ",X(baseSpot+n*sigMove),Tp-8);});
   c.fillStyle="#16324a";c.font="bold 14px Segoe UI,system-ui";
   c.fillText(r.sym,W/2,16);
   c.font="11px Segoe UI,system-ui";c.fillStyle="#5b6b7c";c.strokeStyle="#e6ecf1";
@@ -1162,7 +1164,7 @@ function drawBuilder(rerenderLegs){
   c.strokeStyle="#1d9d57";c.setLineDash([5,4]);c.lineWidth=1.6;
   c.beginPath();c.moveTo(X(spot),Tp);c.lineTo(X(spot),H-B);c.stroke();c.setLineDash([]);
   c.fillStyle="#14713c";c.textAlign="center";c.font="bold 11.5px Segoe UI,system-ui";
-  c.fillText(spot.toLocaleString("en-IN",{maximumFractionDigits:2}),X(spot),Tp-8);
+  c.fillText(spot.toLocaleString("en-IN",{maximumFractionDigits:2}),X(spot),Tp+14);
   /* hover */
   cv.onmousemove=function(ev){
     var rect=cv.getBoundingClientRect();
