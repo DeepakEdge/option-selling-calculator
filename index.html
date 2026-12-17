@@ -138,6 +138,7 @@
   .pos{color:var(--liq)} .neg{color:var(--ill)}
   .dummy-wrap{margin:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:auto}
   .dummy-wrap h2{margin:16px 16px 4px;font-size:16px}.dummy-wrap p{margin:4px 16px 12px;color:var(--muted);font-size:13px}
+  #tab-builder{display:block} #tab-builder[hidden]{display:none !important}
   .builder{margin:16px;display:grid;grid-template-columns:minmax(320px,5fr) minmax(320px,7fr);gap:16px}
   @media(max-width:900px){.builder{grid-template-columns:1fr}}
   .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
@@ -556,7 +557,7 @@ function loadData(){
     PAYLOAD=p; DATA=p.rows||[];
     var a=document.getElementById('asof'); if(a) a.innerHTML=p.asofLabel+'<span class="tag" style="background:#22c55e;color:#052e12">Live</span>';
     var ma=document.getElementById('meta-asof'); if(ma) ma.textContent=p.asofLabel; var mm=document.getElementById('meta-margin'); if(mm) mm.textContent=p.marginLabel; var l=document.getElementById('lastupd'); if(l) l.textContent=p.marginLabel||p.asofLabel;
-    render(); renderDummy();
+    render(); renderDummy(); if(!document.getElementById('tab-builder').hidden){initBuilder();drawBuilder();}
   }).catch(e=>{var a=document.getElementById('asof'); if(a) a.textContent='Could not load data — tap Refresh';});
 }
 
