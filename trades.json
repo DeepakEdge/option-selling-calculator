@@ -1,25 +1,25 @@
 {
- "strategy": "Premium Harvest (Cycle 1: 2\u03c3)",
+ "strategy": "Premium Harvest (Cycle 1: 2σ)",
  "capital": 1000000,
  "cycle": 1,
- "cycleStatus": "Cycle 1 entry screen 17 Dec 2026: no-trade (all top-quartile names breached stress cap); benchmarks recorded",
- "updated": "2026-12-17",
+ "cycleStatus": "Cycle 1 entry screen 17 Dec 2026: no-trade (all top-quartile names breached stress cap); benchmarks recorded. Marked 17 Dec close: NIFTY bench Rs10.85 (+Rs254/lot), SIEMENS bench Rs7.55 (+Rs831/lot); no exits.",
+ "updated": "2026-12-17 15:50 IST",
  "positions": [],
  "benchmarks": [
   {
    "name": "NIFTY 2sigma benchmark",
    "position": "2sigma strangle 24700PE/26350CE x1 lot (exp 22 Dec)",
    "entryPrem": 14.75,
-   "curPrem": 14.75,
-   "pnl": 0,
+   "curPrem": 10.85,
+   "pnl": 253.5,
    "status": "open"
   },
   {
    "name": "SIEMENS 2sigma top-ROC benchmark",
    "position": "2sigma strangle 3400PE/4400CE x1 lot (exp 29 Dec)",
    "entryPrem": 12.3,
-   "curPrem": 12.3,
-   "pnl": 0,
+   "curPrem": 7.55,
+   "pnl": 831.25,
    "status": "open"
   }
  ],
